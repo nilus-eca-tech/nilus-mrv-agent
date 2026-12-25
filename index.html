@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Nilus MRV Agent | وكيل نيلوس MRV</title>
+<meta name="description" content="Nilus MRV Agent - satellite NDVI monitoring workflow with human-in-the-loop review. Monitoring signals only, not carbon credits.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans+Arabic:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 32 32%27%3E%3Crect width=%2732%27 height=%2732%27 rx=%276%27 fill=%27%23241447%27/%3E%3Ctext x=%2716%27 y=%2723%27 font-size=%2720%27 text-anchor=%27middle%27 fill=%27%23fff%27 font-family=%27Arial%27%3EN%3C/text%3E%3C/svg%3E">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<header class="top">
+  <div class="brand"><span class="logo" aria-hidden="true">N</span><div><h1 data-i18n="app_title"></h1><p data-i18n="app_sub"></p></div></div>
+  <div class="top-r"><span id="modeBadge" class="badge"></span><button id="langBtn" class="btn ghost" type="button"></button></div>
+</header>
+<div class="banner" role="note" data-i18n="banner"></div>
+<nav class="tabs" role="tablist">
+  <button role="tab" data-tab="agent" class="on" data-i18n="tab_agent"></button>
+  <button role="tab" data-tab="audit" data-i18n="tab_audit"></button>
+  <button role="tab" data-tab="about" data-i18n="tab_about"></button>
+</nav>
+
+<main>
+<section id="tab-agent" class="tabpane">
+  <div class="grid">
+    <form id="plotForm" class="card" autocomplete="off" novalidate>
+      <h2 data-i18n="plot_h"></h2>
+      <label><span data-i18n="preset"></span><select id="preset"></select></label>
+      <label><span data-i18n="name"></span><input id="pName" maxlength="80" required></label>
+      <div class="row2">
+        <label><span data-i18n="crop"></span><select id="pCrop"></select></label>
+        <label><span data-i18n="irr"></span><select id="pIrr"></select></label>
+      </div>
+      <div class="row2">
+        <label><span data-i18n="area"></span><input id="pArea" type="number" min="0" step="any" inputmode="decimal"></label>
+        <label><span>&nbsp;</span><select id="pUnit"></select></label>
+      </div>
+      <label><span data-i18n="geo"></span><textarea id="pGeo" rows="6" dir="ltr" spellcheck="false" placeholder='{"type":"Polygon","coordinates":[[[30.74,28.10],...]]}  |  28.105,30.745'></textarea></label>
+      <svg id="polyPrev" class="polyprev" viewBox="0 0 200 110" aria-hidden="true"></svg>
+      <div class="row2">
+        <label><span data-i18n="from"></span><input id="oFrom" type="date"></label>
+        <label><span data-i18n="to"></span><input id="oTo" type="date"></label>
+      </div>
+      <div class="row2">
+        <label><span data-i18n="cloud_thr"></span><input id="oCloud" type="number" min="5" max="80" value="30"></label>
+        <label><span data-i18n="conf_thr"></span><input id="oConf" type="number" min="40" max="80" value="60"></label>
+      </div>
+      <label><span data-i18n="reviewer"></span><input id="oReviewer" maxlength="80"></label>
+      <label class="chk"><input id="oFast" type="checkbox"><span data-i18n="fast"></span></label>
+      <div id="formErr" class="err" role="alert" hidden></div>
+      <div class="btns">
+        <button id="runBtn" class="btn primary" type="submit"></button>
+        <button id="edgeBtn" class="btn warn" type="button"></button>
+      </div>
+    </form>
+
+    <div class="col">
+      <div class="card"><ol id="stepper" class="stepper"></ol></div>
+      <div class="card trace-card"><h2 data-i18n="trace"></h2><div id="trace" class="trace" aria-live="polite"></div></div>
+      <div id="results"></div>
+    </div>
+  </div>
+</section>
+
+<section id="tab-audit" class="tabpane" hidden>
+  <div class="card">
+    <h2 data-i18n="audit_h"></h2>
+    <div class="filters">
+      <select id="fStatus"></select><input id="fSearch" type="search">
+      <button id="fRefresh" class="btn ghost" type="button" data-i18n="refresh"></button>
+      <button id="fCsv" class="btn ghost" type="button" data-i18n="csv"></button>
+    </div>
+    <div class="tw"><table id="auditTbl"></table></div>
+  </div>
+</section>
+
+<section id="tab-about" class="tabpane" hidden>
+  <div class="card"><h2 data-i18n="about_h"></h2><ul id="aboutList" class="about"></ul></div>
+</section>
+</main>
+<footer class="foot" data-i18n="footer"></footer>
+<script src="js/core.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/api.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
