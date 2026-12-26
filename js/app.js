@@ -40,18 +40,86 @@
     if (/^[\[{]/.test(t)) return { geojson: t };
     return { coordsText: t };
   }
-  function drawPreview() {
-    var svg = $('polyPrev'), g = parseGeoField(), r = g && C.parsePlot(g);
-    if (!r || !r.ok) { svg.innerHTML = ''; return r; }
+  /* ---- map: Leaflet (CDN, no key) with automatic SVG fallback ---- */
+  var M = { map: null, casing: null, poly: null, layers: {}, active: 'sat', ok: false, errs: 0, failed: false, timer: null };
+  var ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}';
+  var OSM = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png';
+  function setHidden(el, h) { if (h) el.setAttribute('hidden', ''); else el.removeAttribute('hidden'); }
+  function mapAvailable() { return typeof window.L !== 'undefined' && !M.failed && navigator.onLine !== false; }
+  function useFallback() {
+    if (M.failed) return;
+    M.failed = true; setHidden($('map'), true); setHidden($('polyPrev'), false); updateMapText();
+  }
+  function wireLayer(layer) {
+    layer.on('tileload', function () { M.ok = true; M.errs = 0; });
+    layer.on('tileerror', function () { M.errs++; if (!M.ok && M.errs >= 4) useFallback(); });
+    return layer;
+  }
+  function initMap() {
+    if (M.map || !mapAvailable()) return !!M.map;
+    try {
+      M.map = L.map('map', { zoomControl: true, attributionControl: true, scrollWheelZoom: false, worldCopyJump: false }).setView([28.105, 30.745], 15);
+      M.layers.sat = wireLayer(L.tileLayer(ESRI, { maxZoom: 19, attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics, and the GIS User Community' }));
+      M.layers.street = wireLayer(L.tileLayer(OSM, { maxZoom: 19, attribution: '&copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap</a> contributors' }));
+      M.layers.sat.addTo(M.map);
+      // if no tile ever loads (silent block / very slow network), fall back after 8 s
+      clearTimeout(M.timer); M.timer = setTimeout(function () { if (!M.ok) useFallback(); }, 8000);
+      window.addEventListener('offline', useFallback);
+      return true;
+    } catch (e) { useFallback(); return false; }
+  }
+  function setBase(which) {
+    M.active = which;
+    $('mapSat').classList.toggle('on', which === 'sat'); $('mapStreet').classList.toggle('on', which === 'street');
+    if (!M.map) return;
+    M.map.removeLayer(M.layers[which === 'sat' ? 'street' : 'sat']); M.layers[which].addTo(M.map);
+  }
+  function updateMapText(r) {
+    if (r !== undefined) M.last = r;
+    r = M.last;
+    var a = $('mapArea');
+    a.textContent = r && r.ok ? I.t('map_area') + ': ' + (r.areaM2 / 10000).toFixed(2) + ' ha / ' + (r.areaM2 / 4200).toFixed(1) + ' ' + I.t('unit_fed') : I.t('map_invalid');
+    var n = esc(I.t('map_honesty'));
+    if (st.presetId && r && r.ok) n = '<em>' + esc(I.t('map_illus')) + '</em>' + n;
+    if (M.failed) n = '<em>' + esc(I.t('map_fallback')) + '</em>' + n;
+    $('mapNote').innerHTML = n;
+    $('map').setAttribute('aria-label', I.t('map_honesty'));
+  }
+  function drawSvg(r) {
+    var svg = $('polyPrev');
+    if (!r || !r.ok) { svg.innerHTML = ''; return; }
     var xs = r.ring.map(function (p) { return p[0]; }), ys = r.ring.map(function (p) { return p[1]; });
     var minx = Math.min.apply(null, xs), maxx = Math.max.apply(null, xs), miny = Math.min.apply(null, ys), maxy = Math.max.apply(null, ys);
     var k = Math.cos(r.centroid[1] * Math.PI / 180), w = (maxx - minx) * k || 1e-9, h = (maxy - miny) || 1e-9, s = Math.min(180 / w, 90 / h);
     var ox = 100 - w * s / 2, oy = 55 + h * s / 2;
     var pts = r.ring.map(function (p) { return (ox + (p[0] - minx) * k * s).toFixed(1) + ',' + (oy - (p[1] - miny) * s).toFixed(1); }).join(' ');
-    svg.innerHTML = '<polygon points="' + pts + '" fill="rgba(16,122,87,.25)" stroke="#107A57" stroke-width="2"/><text x="6" y="14" font-size="9" fill="#5b5575">' +
-      esc(r.areaM2 / 10000 < 1 ? '< 1 ha' : '') + ' ' + esc((r.areaM2 / 10000).toFixed(2) + ' ha / ' + (r.areaM2 / 4200).toFixed(1) + ' feddan') + '</text>';
+    svg.innerHTML = '<polygon points="' + pts + '" fill="rgba(16,122,87,.25)" stroke="#107A57" stroke-width="2"/>';
+  }
+  function drawMap(r) {
+    if (!r || !r.ok) { if (M.poly) { M.map.removeLayer(M.poly); M.map.removeLayer(M.casing); M.poly = M.casing = null; } return; }
+    if (!initMap() || M.failed) return;
+    // GeoJSON is [lng, lat]; Leaflet wants [lat, lng]
+    var ll = r.ring.map(function (p) { return [p[1], p[0]]; });
+    if (M.poly) { M.casing.setLatLngs(ll); M.poly.setLatLngs(ll); }
+    else {
+      M.casing = L.polygon(ll, { color: '#ffffff', weight: 6, opacity: .9, fill: false, interactive: false }).addTo(M.map);
+      M.poly = L.polygon(ll, { color: '#107A57', weight: 3, fillColor: '#107A57', fillOpacity: .28, interactive: false }).addTo(M.map);
+    }
+    M.map.invalidateSize();
+    M.map.fitBounds(M.poly.getBounds(), { padding: [28, 28], maxZoom: 18, animate: false });
+  }
+  function drawPreview() {
+    var g = parseGeoField(), r = g ? C.parsePlot(g) : null;
+    drawSvg(r);
+    if (typeof window.L === 'undefined' && document.readyState === 'complete') M.failed = true; // CDN blocked / offline
+    var useMap = mapAvailable();
+    setHidden($('map'), !useMap); setHidden($('polyPrev'), useMap);
+    if (useMap) drawMap(r);
+    updateMapText(r || { ok: false });
     return r;
   }
+  var drawTimer = null;
+  function drawPreviewSoon() { clearTimeout(drawTimer); drawTimer = setTimeout(drawPreview, 250); }
 
   /* ---------- stepper & trace ---------- */
   function stepStates() {
@@ -245,8 +313,9 @@
     Array.prototype.forEach.call(document.querySelectorAll('.tabs button'), function (b) { b.classList.toggle('on', b.getAttribute('data-tab') === t); });
     ['agent', 'audit', 'about'].forEach(function (x) { $('tab-' + x).hidden = x !== t; });
     if (t === 'audit') loadAudit();
+    if (t === 'agent' && M.map) setTimeout(function () { M.map.invalidateSize(); if (M.poly) M.map.fitBounds(M.poly.getBounds(), { padding: [28, 28], maxZoom: 18, animate: false }); }, 50);
   }
-  function rerender() { applyStatic(); renderStepper(); renderTrace(false); renderResults(); renderAudit(); }
+  function rerender() { applyStatic(); updateMapText(); renderStepper(); renderTrace(false); renderResults(); renderAudit(); }
 
   function init() {
     I.set(I.lang);
@@ -259,7 +328,10 @@
     applyStatic(); renderStepper(); renderTrace();
     $('langBtn').addEventListener('click', function () { I.set(I.lang === 'ar' ? 'en' : 'ar'); rerender(); });
     $('preset').addEventListener('change', function () { var p = st.presets.filter(function (x) { return x.id === $('preset').value; })[0]; applyPreset(p || null); });
-    $('pGeo').addEventListener('input', function () { st.presetId = null; drawPreview(); });
+    $('pGeo').addEventListener('input', function () { st.presetId = null; drawPreviewSoon(); });
+    $('mapSat').addEventListener('click', function () { setBase('sat'); });
+    $('mapStreet').addEventListener('click', function () { setBase('street'); });
+    window.addEventListener('load', function () { drawPreview(); });
     $('plotForm').addEventListener('submit', function (e) { e.preventDefault(); start(); });
     $('edgeBtn').addEventListener('click', function () {
       var p = st.presets.filter(function (x) { return x.id === 'C'; })[0]; if (p) { $('preset').value = 'C'; applyPreset(p); }
