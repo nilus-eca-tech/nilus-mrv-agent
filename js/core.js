@@ -241,7 +241,9 @@
 
   function generateSyntheticScenes(plot, opts) {
     var fromT = parseDate(opts.from), toT = parseDate(opts.to);
-    var rng = makeRng([plot.name, plot.crop, opts.from, opts.to, plot.presetId || '', opts.simulateCloudy ? 'cloudy' : 'normal'].join('|'));
+    // seed uses the English preset name so Arabic and English runs of the same preset are identical
+    var pre = plot.presetId ? PRESETS.filter(function (x) { return x.id === plot.presetId; })[0] : null;
+    var rng = makeRng([pre ? pre.name.en : plot.name, plot.crop, opts.from, opts.to, plot.presetId || '', opts.simulateCloudy ? 'cloudy' : 'normal'].join('|'));
     var offset = Math.floor(rng() * 5);
     var scenes = [], span = toT - fromT;
     var eventOn = plot.presetId && (PRESETS.filter(function (p) { return p.id === plot.presetId; })[0] || {}).event === 'stress';
@@ -687,23 +689,23 @@
     var s = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" role="img" aria-label="' + esc(L.title) + '" style="direction:ltr;width:100%;height:auto;font-family:system-ui,Segoe UI,Tahoma,sans-serif">';
     s += '<rect x="0" y="0" width="' + W + '" height="' + H + '" fill="#fff"/>';
     for (var g = 0; g <= 1.0001; g += 0.2) {
-      s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#e4def2" stroke-width="1"/>';
-      s += '<text x="' + (m.l - 6) + '" y="' + (Y(g) + 4) + '" text-anchor="end" font-size="11" fill="#5b5575">' + round(g, 1) + '</text>';
+      s += '<line x1="' + m.l + '" x2="' + (W - m.r) + '" y1="' + Y(g) + '" y2="' + Y(g) + '" stroke="#dbe6e0" stroke-width="1"/>';
+      s += '<text x="' + (m.l - 6) + '" y="' + (Y(g) + 4) + '" text-anchor="end" font-size="11" fill="#4a5f56">' + round(g, 1) + '</text>';
     }
     var d0 = new Date(t0), cur = Date.UTC(d0.getUTCFullYear(), d0.getUTCMonth() + 1, 1);
     var every = span / DAY > 250 ? 2 : 1, idx = 0;
     while (cur < t1) {
       var cd = new Date(cur), x = X(fmtDate(cur));
-      s += '<line x1="' + x + '" x2="' + x + '" y1="' + m.t + '" y2="' + (m.t + ih) + '" stroke="#f0ecf8" stroke-width="1"/>';
-      if (idx % every === 0) s += '<text x="' + x + '" y="' + (m.t + ih + 15) + '" text-anchor="middle" font-size="10.5" fill="#5b5575">' + MONTHS[lang][cd.getUTCMonth()] + (cd.getUTCMonth() === 0 ? ' ' + cd.getUTCFullYear() : '') + '</text>';
+      s += '<line x1="' + x + '" x2="' + x + '" y1="' + m.t + '" y2="' + (m.t + ih) + '" stroke="#eaf1ed" stroke-width="1"/>';
+      if (idx % every === 0) s += '<text x="' + x + '" y="' + (m.t + ih + 15) + '" text-anchor="middle" font-size="10.5" fill="#4a5f56">' + MONTHS[lang][cd.getUTCMonth()] + (cd.getUTCMonth() === 0 ? ' ' + cd.getUTCFullYear() : '') + '</text>';
       cur = Date.UTC(cd.getUTCFullYear(), cd.getUTCMonth() + 1, 1); idx++;
     }
-    s += '<rect x="' + m.l + '" y="' + m.t + '" width="' + iw + '" height="' + ih + '" fill="none" stroke="#c9bfe3"/>';
+    s += '<rect x="' + m.l + '" y="' + m.t + '" width="' + iw + '" height="' + ih + '" fill="none" stroke="#c3d4ca"/>';
     (result.anomalies || []).forEach(function (f) {
       if (f.type === 'sustained_decline') s += '<rect x="' + X(f.from) + '" y="' + m.t + '" width="' + Math.max(4, X(f.to) - X(f.from)) + '" height="' + ih + '" fill="#f5b942" opacity="0.22"/>';
     });
     if (result.baseline && result.baseline.length) {
-      s += '<polyline fill="none" stroke="#5B3AA6" stroke-width="1.6" stroke-dasharray="5 4" points="' + result.baseline.map(function (p) { return X(p.date) + ',' + Y(p.y); }).join(' ') + '"/>';
+      s += '<polyline fill="none" stroke="#8a5a1c" stroke-width="1.6" stroke-dasharray="5 4" points="' + result.baseline.map(function (p) { return X(p.date) + ',' + Y(p.y); }).join(' ') + '"/>';
     }
     var valid = result.scenes.filter(function (q) { return q.status === 'valid'; });
     if (valid.length > 1) s += '<polyline fill="none" stroke="#107A57" stroke-width="2" points="' + valid.map(function (p) { return X(p.date) + ',' + Y(p.ndvi_raw); }).join(' ') + '"/>';
@@ -721,7 +723,7 @@
     });
     if (result.confidence && result.confidence.abstain)
       s += '<text x="' + (m.l + iw / 2) + '" y="' + (m.t + ih / 2 + 14) + '" text-anchor="middle" font-size="44" font-weight="700" fill="#b3261e" opacity="0.16" transform="rotate(-12 ' + (m.l + iw / 2) + ' ' + (m.t + ih / 2) + ')">' + esc(L.ns) + '</text>';
-    var ly = H - 38, items = [['circle', '#107A57', L.valid], ['x', '#9a94ad', L.masked], ['dia', '#c9741a', L.temporal], ['dash', '#5B3AA6', L.base], ['ring', '#b3261e', L.anom]];
+    var ly = H - 38, items = [['circle', '#107A57', L.valid], ['x', '#9a94ad', L.masked], ['dia', '#c9741a', L.temporal], ['dash', '#8a5a1c', L.base], ['ring', '#b3261e', L.anom]];
     var lx = m.l;
     items.forEach(function (it) {
       if (it[0] === 'circle') s += '<circle cx="' + (lx + 5) + '" cy="' + ly + '" r="3.5" fill="' + it[1] + '"/>';
@@ -729,7 +731,7 @@
       else if (it[0] === 'dia') s += '<path d="M' + (lx + 5) + ' ' + (ly - 5) + 'l5 5l-5 5l-5 -5z" fill="none" stroke="' + it[1] + '" stroke-width="1.5"/>';
       else if (it[0] === 'dash') s += '<line x1="' + lx + '" x2="' + (lx + 12) + '" y1="' + ly + '" y2="' + ly + '" stroke="' + it[1] + '" stroke-width="1.6" stroke-dasharray="4 3"/>';
       else s += '<circle cx="' + (lx + 5) + '" cy="' + ly + '" r="5" fill="none" stroke="' + it[1] + '" stroke-width="2"/>';
-      s += '<text x="' + (lx + 16) + '" y="' + (ly + 4) + '" font-size="11" fill="#2d2548">' + esc(it[2]) + '</text>';
+      s += '<text x="' + (lx + 16) + '" y="' + (ly + 4) + '" font-size="11" fill="#12261f">' + esc(it[2]) + '</text>';
       lx += 22 + it[2].length * 6.2 + 14;
     });
     s += '</svg>';
@@ -739,7 +741,7 @@
   // ------------------------------------------------------------- dossier
   var D = {
     en: {
-      dir: 'ltr', title: 'MRV Readiness Dossier', sub: 'Monitoring Signals / Verification Readiness - audit summary', org: 'Nilus ECA LLC - Minya, Egypt',
+      dir: 'ltr', title: 'MRV Readiness Dossier', sub: 'Monitoring Signals / Verification Readiness - audit summary', org: 'Nilus ECA For Digital Technologies and Climate Assets LLC | Minya, Egypt | CR 3311',
       disc_h: 'Important notice', run: 'Run', created: 'Created (UTC)', mode: 'Data source', synth: 'SYNTHETIC DEMO DATA', live: 'Live Sentinel-2 L2A',
       plot: 'Plot metadata', name: 'Name', crop: 'Crop', irr: 'Irrigation', area: 'Polygon area', declared: 'Declared area', centroid: 'Centroid (lon, lat)', vertices: 'Vertices', pure: 'Estimated pure 10 m pixels',
       img: 'Imagery & cloud masking', window: 'Date window', thr: 'Cloud threshold', found: 'Acquisitions', kept: 'Used scenes', cmask: 'Cloud-masked', tmask: 'Temporal-filtered', meancloud: 'Mean cloud cover',
@@ -756,7 +758,7 @@
       status_valid: 'valid', status_cloud_masked: 'cloud-masked', status_temporal_filtered: 'temporal filter', scenes: 'Scene table', date: 'Date', cloud: 'Cloud %', st: 'Status'
     },
     ar: {
-      dir: 'rtl', title: 'ملف جاهزية MRV', sub: 'إشارات مراقبة / جاهزية للتحقق - ملخص للتدقيق', org: 'شركة نيلوس إيكا ذ.م.م - المنيا، مصر',
+      dir: 'rtl', title: 'ملف جاهزية MRV', sub: 'إشارات مراقبة / جاهزية للتحقق - ملخص للتدقيق', org: 'نيلوس إيكا للتقنيات الرقمية وأصول المناخ ذ.م.م | المنيا، مصر | س.ت 3311',
       disc_h: 'تنبيه هام', run: 'العملية', created: 'تاريخ الإنشاء (UTC)', mode: 'مصدر البيانات', synth: 'بيانات اصطناعية تجريبية', live: 'Sentinel-2 L2A حي',
       plot: 'بيانات القطعة', name: 'الاسم', crop: 'المحصول', irr: 'الري', area: 'مساحة المضلع', declared: 'المساحة المُدخلة', centroid: 'المركز (خط الطول، دائرة العرض)', vertices: 'الرؤوس', pure: 'تقدير البكسلات النقية (10 م)',
       img: 'الصور وحجب الغيوم', window: 'الفترة الزمنية', thr: 'حد الغيوم', found: 'المشاهد المتاحة', kept: 'المشاهد المستخدمة', cmask: 'محجوبة بالغيوم', tmask: 'مستبعدة بالمرشح الزمني', meancloud: 'متوسط الغيوم',
@@ -825,18 +827,18 @@
   }
   function buildDossier(run, lang) {
     var body = lang === 'both' ? dossierPage(run, 'en') + dossierPage(run, 'ar') : dossierPage(run, lang === 'ar' ? 'ar' : 'en');
-    var css = 'body{margin:0;background:#f4f1fa;color:#241447;font:14px/1.6 system-ui,Segoe UI,Tahoma,sans-serif}' +
-      '.bar{position:sticky;top:0;background:#241447;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}' +
+    var css = 'body{margin:0;background:#f3f7f5;color:#07402F;font:14px/1.6 system-ui,Segoe UI,Tahoma,sans-serif}' +
+      '.bar{position:sticky;top:0;background:#07402F;color:#fff;padding:10px 16px;display:flex;gap:12px;align-items:center;justify-content:space-between}' +
       '.bar button{background:#107A57;color:#fff;border:0;border-radius:6px;padding:8px 14px;font-size:14px;cursor:pointer}' +
       '.page{max-width:820px;margin:16px auto;background:#fff;padding:28px 34px;border-radius:10px;box-shadow:0 2px 12px rgba(36,20,71,.12);page-break-after:always}' +
-      '.brand{color:#5B3AA6;font-weight:700;letter-spacing:.04em}h1{margin:.2em 0;font-size:26px;color:#241447}h2{font-size:17px;color:#5B3AA6;border-bottom:2px solid #e4def2;padding-bottom:4px;margin-top:22px}h3{font-size:15px}' +
-      '.sub{margin:0;color:#4a4268}.org{margin:2px 0 0;color:#6c6590;font-size:13px}' +
+      '.brand{color:#0B6E4F;font-weight:700;letter-spacing:.04em}h1{margin:.2em 0;font-size:26px;color:#07402F}h2{font-size:17px;color:#0B6E4F;border-bottom:2px solid #dbe6e0;padding-bottom:4px;margin-top:22px}h3{font-size:15px}' +
+      '.sub{margin:0;color:#3d5148}.org{margin:2px 0 0;color:#5b6f66;font-size:13px}' +
       '.notice{background:#fff4e0;border:1px solid #e0a43a;border-radius:8px;padding:6px 16px;margin-top:14px}.notice h2{border:0;margin:6px 0;color:#8a5200}' +
-      '.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:#ece7f7;color:#241447;border:1px solid #c9bfe3}.chip.s{background:#fff4e0;color:#8a5200;border-color:#e0a43a}.chip.w{background:#fde7e5;color:#7d1a14;border-color:#b3261e}' +
+      '.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.chip{font-size:12px;font-weight:700;padding:3px 10px;border-radius:99px;background:#ece7f7;color:#07402F;border:1px solid #c3d4ca}.chip.s{background:#fff4e0;color:#8a5200;border-color:#e0a43a}.chip.w{background:#fde7e5;color:#7d1a14;border-color:#b3261e}' +
       '.pending{background:#fde7e5;border:1px solid #b3261e;color:#7d1a14;border-radius:8px;padding:8px 14px;margin-top:12px;font-weight:600}' +
-      'table{width:100%;border-collapse:collapse;margin:6px 0}th,td{padding:6px 9px;border:1px solid #e4def2;vertical-align:top;text-align:start}th{background:#f4f1fa;width:34%;font-weight:600}' +
-      '.scenes th{width:auto}.scenes{font-size:12px}.chart{border:1px solid #e4def2;border-radius:8px;padding:6px}' +
-      '.synth{color:#8a5200}.live{color:#107A57}.abst{color:#b3261e}.ok{color:#107A57}.foot{margin-top:24px;color:#6c6590;font-size:12px;text-align:center}' +
+      'table{width:100%;border-collapse:collapse;margin:6px 0}th,td{padding:6px 9px;border:1px solid #dbe6e0;vertical-align:top;text-align:start}th{background:#f3f7f5;width:34%;font-weight:600}' +
+      '.scenes th{width:auto}.scenes{font-size:12px}.chart{border:1px solid #dbe6e0;border-radius:8px;padding:6px}' +
+      '.synth{color:#8a5200}.live{color:#107A57}.abst{color:#b3261e}.ok{color:#107A57}.foot{margin-top:24px;color:#5b6f66;font-size:12px;text-align:center}' +
       '@media print{body{background:#fff}.bar{display:none}.page{box-shadow:none;margin:0;border-radius:0;max-width:none;padding:0}}';
     var script = 'function p(){window.print()}';
     return '<!DOCTYPE html><html lang="' + (lang === 'ar' ? 'ar' : 'en') + '"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
